@@ -35,8 +35,8 @@ test('placement is complete and uses existing occurrence IDs and warning times',
     const tasks = schedule(date);
     assert.ok(tasks.every(task => taskBlock(blocks, task)));
     const round = tasks.find(task => task.id === 'round-plan-1');
-    assert.equal(taskBlock(blocks, round).id, 'block-2');
-    assert.equal(round.warning.yellow, 583);
+    assert.equal(taskBlock(blocks, round).id, 'block-3');
+    assert.equal(round.warning.yellow, 635);
     assert.equal(taskBlock(blocks, tasks.find(task => task.id === 'ufo-plan')).id, 'block-6');
   }
 });

@@ -1,10 +1,11 @@
 import { checkState } from './checklist.mjs';
 import { schedule } from './schedule.mjs';
 import { addDays, adjacentWorkday } from './workdays.mjs';
+import { configuration } from './configuration.mjs';
 
 const instant = (date, minute) => date + 'T' + String(minute).padStart(4, '0');
 
-export function activeWarnings(start, now, events, exceptions) {
+export function activeWarnings(start, now, events, exceptions, settings = configuration) {
   const byDate = new Map();
   for (const event of events) {
     if (!byDate.has(event.date)) byDate.set(event.date, []);
@@ -14,9 +15,10 @@ export function activeWarnings(start, now, events, exceptions) {
   const nextBySeries = new Map();
   const completedSeries = new Set();
   const current = instant(now.date, now.minute);
-  for (let date = now.date; date >= start; date = addDays(date, -1)) {
+  const firstDate = start > settings.effectiveDate ? start : settings.effectiveDate;
+  for (let date = now.date; date >= firstDate; date = addDays(date, -1)) {
     const state = checkState(byDate.get(date) ?? []);
-    const tasks = schedule(date, exceptions);
+    const tasks = schedule(date, exceptions, settings);
     for (const task of tasks.reverse()) {
       if (!task.warning) continue;
       const complete = task.children

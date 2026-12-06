@@ -1,7 +1,7 @@
 const prefix = 'cbm-check-shell-' + new URL(self.registration.scope).pathname + '-';
-const cacheName = prefix + 'v0.4.0';
+const cacheName = prefix + 'v0.5.0';
 const files = ['./', './index.html', './app.mjs', './calendar.mjs', './checklist.mjs',
-  './workdays.mjs', './schedule.mjs', './rule-engine.mjs', './store.mjs', './time-blocks.mjs',
+  './workdays.mjs', './schedule.mjs', './configuration.mjs', './rule-engine.mjs', './store.mjs', './time-blocks.mjs',
   './style.css', './manifest.webmanifest', './icon.svg'];
 const urls = new Set(files.map(path => new URL(path, self.registration.scope).href));
 self.addEventListener('install', event => {

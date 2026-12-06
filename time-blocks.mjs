@@ -34,15 +34,9 @@ export function blockLabel(block) {
     (block.end === null ? 'Kvällstid' : formatMinute(block.end));
 }
 
-// Demo placement only. Warning evaluation uses the original task definition.
-const untimedBlocks = {
-  'ufo-trailer': 'block-4',
-  'ufo-plan': 'block-6',
-};
-
 export function taskBlock(blocks, task) {
   if (task.displayBlock) return blocks.find(block => block.id === task.displayBlock);
   const minute = task.minute ?? task.warning?.yellow;
   if (minute !== undefined) return displayBlock(blocks, minute);
-  return blocks.find(block => block.id === (untimedBlocks[task.id] ?? 'block-4'));
+  return undefined;
 }

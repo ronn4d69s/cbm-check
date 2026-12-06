@@ -40,6 +40,11 @@ function renderTask(task, container) {
   input.disabled = true;
   input.addEventListener('change', () => save(task, input.checked));
   row.append(input, task.title + (task.minute === undefined ? '' : ' · ' + formatMinute(task.minute)));
+  if (task.note) {
+    const note = document.createElement('small');
+    note.textContent = task.note;
+    row.append(note);
+  }
   container.append(row);
   controls.set(task.id, { input, task });
 }
@@ -57,6 +62,13 @@ function renderSections() {
     heading.textContent = blockLabel(block);
     section.append(heading);
     for (const task of tasks.filter(candidate => taskBlock(blocks, candidate) === block)) {
+      if (task.unconfigured) {
+        const row = document.createElement('p');
+        row.className = 'check';
+        row.textContent = task.title + ' · ' + task.note;
+        section.append(row);
+        continue;
+      }
       if (!task.children) {
         renderTask(task, section);
         continue;
@@ -108,7 +120,7 @@ function updateClock() {
       (target.date === viewDate && destination?.start > active?.start);
     const arrow = above ? '↑' : below ? '↓' : '→';
     warning.dataset.level = target.red ? 'red' : 'yellow';
-    warning.textContent = arrow + ' ' + (target.red ? 'Röd' : 'Gul') + ' testvarning (' + alerts.length + ')';
+    warning.textContent = arrow + ' ' + (target.red ? 'Röd' : 'Gul') + ' varning (' + alerts.length + ')';
     warning.title = target.task.title + ' · ' + target.date;
   }
 }

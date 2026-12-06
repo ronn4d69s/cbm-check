@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { stockholm } from '../calendar.mjs';
-import { blocks, checkEvent, checkState, currentBlock } from '../checklist.mjs';
-import { demoWarning } from '../warnings.mjs';
+import { checkEvent, checkState } from '../checklist.mjs';
+import { blocks, currentBlock } from './fixtures/synthetic-checklist.mjs';
+import { demoWarning } from './fixtures/demo-warning.mjs';
 
 test('Stockholm date rolls over independent of UTC and follows DST', () => {
   assert.equal(stockholm(new Date('2026-12-06T23:00:00Z')).date, '2026-12-07');
