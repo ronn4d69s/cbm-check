@@ -1,0 +1,41 @@
+import { checkState } from './checklist.mjs';
+import { schedule } from './schedule.mjs';
+import { addDays, adjacentWorkday } from './workdays.mjs';
+
+const instant = (date, minute) => date + 'T' + String(minute).padStart(4, '0');
+
+export function activeWarnings(start, now, events, exceptions) {
+  const byDate = new Map();
+  for (const event of events) {
+    if (!byDate.has(event.date)) byDate.set(event.date, []);
+    byDate.get(event.date).push(event);
+  }
+  const occurrences = [];
+  const nextBySeries = new Map();
+  const current = instant(now.date, now.minute);
+  for (let date = now.date; date >= start; date = addDays(date, -1)) {
+    const state = checkState(byDate.get(date) ?? []);
+    const tasks = schedule(date, exceptions);
+    for (const task of tasks.reverse()) {
+      if (!task.warning) continue;
+      const complete = task.children
+        ? task.children.every(child => state.get(child.id))
+        : state.get(task.id);
+      const series = task.series ?? task.id;
+      const next = nextBySeries.get(series);
+      nextBySeries.set(series, { date, complete });
+      const rule = task.warning;
+      const nextDay = rule.nextYellow !== undefined || rule.nextRed !== undefined
+        ? adjacentWorkday(date, 1, exceptions) : date;
+      if (complete || (rule.clearNext && next?.complete &&
+        (rule.nextRed === undefined || next.date === nextDay))) continue;
+      const yellow = rule.nextYellow === undefined
+        ? instant(date, rule.yellow) : instant(nextDay, rule.nextYellow);
+      if (current < yellow || (rule.close !== undefined && current >= instant(date, rule.close))) continue;
+      const red = (rule.red !== undefined && current >= instant(date, rule.red)) ||
+        (rule.nextRed !== undefined && current >= instant(nextDay, rule.nextRed));
+      occurrences.push({ date, task, yellow, red: Boolean(red) });
+    }
+  }
+  return occurrences.sort((a, b) => Number(b.red) - Number(a.red) || a.yellow.localeCompare(b.yellow));
+}

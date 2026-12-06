@@ -19,9 +19,14 @@ h2 { margin: .15rem 0 .4rem; font-size: 1.1rem; font-variant-numeric: tabular-nu
 input { width: 1.35rem; height: 1.35rem; margin: 0; accent-color: #24604a; flex: none; scroll-margin-top: 7rem; }
 .group details { margin-left: 2rem; }
 summary { padding-block: .8rem; cursor: pointer; }
-#history { margin-top: 1rem; padding: .1rem 1rem; border: 1px solid #a4bcb0; border-radius: .65rem; }
+#history, #calendar-settings { margin-top: 1rem; padding: .1rem 1rem; border: 1px solid #a4bcb0; border-radius: .65rem; }
+#calendar-settings select { font: inherit; min-height: 44px; margin: .25rem; }
 #events { padding-left: 1.5rem; }
 #events li { margin-bottom: .45rem; }
 :focus-visible { outline: 3px solid #b45309; outline-offset: 3px; }
 main { padding-bottom: max(3rem, env(safe-area-inset-bottom)); }
 section:last-child { min-height: 10rem; }
+.date-picker { display: flex; align-items: center; gap: .6rem; margin-top: .75rem; }
+.date-picker input { width: auto; height: auto; min-height: 44px; font: inherit; }
+#warning[data-level="red"] { background: #ffb7af; border-color: #ffb7af; }
+.group-title { display: block; padding-block: .8rem .2rem; }

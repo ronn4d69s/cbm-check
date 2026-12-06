@@ -1,9 +1,9 @@
-# CBM Check v0.1
+# CBM Check v0.2
 
-En svensk mobilprototyp med fiktiva kontrollpunkter och tider. Testa listan genom att bocka av enskilda punkter och hela ronderingen, öppna dagens historik och följa Testvarning till en delpunkt. Vid första besöket behöver webbläsaren hämta appen innan den kan öppnas offline. Historiken sparas i webbläsarens IndexedDB och kan försvinna om webbplatsdata rensas.
+En svensk mobilprototyp med fiktivt schema. Testa individuella kryss, samlad rondering och veckokontrollen med två oberoende delpunkter. Varningsknappen går till den prioriterade punkten och kan öppna ett tidigare datum. Första besöket förbereder offline-start. Historiken sparas i IndexedDB i samma webbläsare.
 
 ## Utveckling och publicering
 
 Statiska HTML-, CSS- och JavaScript-filer. Inga paket eller byggsteg. Publicera rotkatalogen på GitHub Pages. Service Worker kräver HTTPS eller localhost. Höj cacheversionen när appfilerna ändras. Testa logiken med `node --test`.
 
-Tid och datum tolkas i Europe/Stockholm. Kalender, listdefinition, exempelvarning, IndexedDB och gränssnitt ligger i separata moduler. Nästa steg är att pröva navigering och avbockning på telefon. Gemensam arbetskalender, varningsregler, Pistolstatus, kommentarer och synk är framtida funktioner.
+Tid och datum tolkas i Europe/Stockholm. Testkalendern räknar svenska helgdagar och skiljer ordinarie dagar från fredagsprofil och arbetsfria dagar. Under Testkalender kan du ange ett lokalt undantag för valt datum. Schemat har fiktiva klockslag, exempel för ronderingens underpunkter och separata förekomster för repetitiva uppgifter. Kontrollhistorik och varningsstatus beräknas separat.

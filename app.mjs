@@ -1,22 +1,32 @@
 import { stockholm, timeLabel } from './calendar.mjs';
 import { blocks, currentBlock, formatMinute, checkEvent, checkState } from './checklist.mjs';
-import { demoWarning } from './warnings.mjs';
+import { activeWarnings } from './rule-engine.mjs';
+import { schedule } from './schedule.mjs';
+import { profile } from './workdays.mjs';
 import { openStore } from './store.mjs';
 
 const byId = id => document.getElementById(id);
 const status = byId('status');
 const warning = byId('warning');
+const datePicker = byId('view-date');
+const override = byId('day-override');
 const controls = new Map();
 let day = stockholm();
-let state = new Map();
+let viewDate = day.date;
+let renderedDate;
+let events = [];
+let alerts = [];
+let start = day.date;
 let store;
 let pending = false;
 let channel;
+let request = 0;
+let exceptions = {};
 
 function jump(id, focus = false) {
   const element = byId(id);
-  element.scrollIntoView({ block: 'start' });
-  if (focus) element.focus({ preventScroll: true });
+  element?.scrollIntoView({ block: 'start' });
+  if (focus) element?.focus({ preventScroll: true });
 }
 
 function renderTask(task, container) {
@@ -27,129 +37,207 @@ function renderTask(task, container) {
   input.type = 'checkbox';
   input.disabled = true;
   input.addEventListener('change', () => save(task, input.checked));
-  row.append(input, task.title);
+  row.append(input, task.title + (task.minute === undefined ? '' : ' · ' + formatMinute(task.minute)));
   container.append(row);
   controls.set(task.id, { input, task });
 }
 
-for (const block of blocks) {
-  const section = document.createElement('section');
-  section.id = block.id;
-  section.tabIndex = -1;
-  const heading = document.createElement('h2');
-  heading.textContent = formatMinute(block.start) + '–' + formatMinute(block.end);
-  section.append(heading);
-  for (const task of block.tasks) {
-    if (!task.children) {
-      renderTask(task, section);
-      continue;
+function renderSections() {
+  controls.clear();
+  renderedDate = viewDate;
+  const tasks = schedule(viewDate, exceptions);
+  byId('blocks').replaceChildren(...blocks.map(block => {
+    const section = document.createElement('section');
+    section.id = block.id;
+    section.tabIndex = -1;
+    const heading = document.createElement('h2');
+    heading.textContent = formatMinute(block.start) + '–' + formatMinute(block.end);
+    section.append(heading);
+    for (const task of tasks.filter(candidate => candidate.block === block.id)) {
+      if (!task.children) {
+        renderTask(task, section);
+        continue;
+      }
+      const group = document.createElement('div');
+      group.className = 'group';
+      group.id = 'item-' + task.id;
+      group.tabIndex = -1;
+      const details = document.createElement('details');
+      details.id = 'group-' + task.id;
+      details.append(document.createElement('summary'));
+      if (task.bulk) renderTask(task, group);
+      else {
+        const title = document.createElement('strong');
+        title.className = 'group-title';
+        title.textContent = task.title;
+        group.append(title);
+      }
+      for (const child of task.children) renderTask(child, details);
+      group.append(details);
+      section.append(group);
     }
-    const group = document.createElement('div');
-    group.className = 'group';
-    const details = document.createElement('details');
-    details.id = 'group-' + task.id;
-    const summary = document.createElement('summary');
-    details.append(summary);
-    renderTask(task, group);
-    for (const child of task.children) renderTask(child, details);
-    group.append(details);
-    section.append(group);
-  }
-  byId('blocks').append(section);
+    section.hidden = tasks.length === 0;
+    return section;
+  }));
 }
 
 function updateClock() {
   const active = currentBlock(day.minute);
-  byId('date').textContent = day.label;
+  const profiles = { off: 'Arbetsfri dag i testkalendern', normal: 'Ordinarie testdag', short: 'Fredagsprofil i testkalendern' };
+  byId('date').textContent = viewDate === day.date ? day.label : viewDate;
+  byId('profile').textContent = profiles[profile(viewDate, exceptions)];
+  datePicker.value = viewDate;
+  override.value = Object.hasOwn(exceptions, viewDate) ? (exceptions[viewDate] ? 'work' : 'off') : '';
+  override.disabled = pending || !store;
   for (const block of blocks) {
     const section = byId(block.id);
-    section.classList.toggle('active', block === active);
-    if (block === active) section.setAttribute('aria-current', 'time');
+    const current = block === active && viewDate === day.date;
+    section.classList.toggle('active', current);
+    if (current) section.setAttribute('aria-current', 'time');
     else section.removeAttribute('aria-current');
   }
-  const target = demoWarning(state);
+  const target = alerts[0];
   warning.hidden = !target || !store;
   if (target) {
-    const destination = blocks.find(block => block.tasks.some(task => task.id === target.group));
-    const arrow = destination.start < active.start ? '↑' : destination.start > active.start ? '↓' : '→';
-    warning.textContent = arrow + ' Testvarning';
+    const destination = blocks.find(block => block.id === target.task.block);
+    const above = target.date < viewDate || (target.date === viewDate && destination.start < active.start);
+    const below = target.date > viewDate || (target.date === viewDate && destination.start > active.start);
+    const arrow = above ? '↑' : below ? '↓' : '→';
+    warning.dataset.level = target.red ? 'red' : 'yellow';
+    warning.textContent = arrow + ' ' + (target.red ? 'Röd' : 'Gul') + ' testvarning (' + alerts.length + ')';
+    warning.title = target.task.title + ' · ' + target.date;
   }
 }
 
-function render(events) {
-  state = checkState(events);
+function render() {
+  if (viewDate !== renderedDate) renderSections();
+  const shown = events.filter(event => event.date === viewDate);
+  const state = checkState(shown);
   for (const { input, task } of controls.values()) {
     input.disabled = pending || !store;
-    if (!task.children) {
-      input.checked = Boolean(state.get(task.id));
-      continue;
+    if (!task.children) input.checked = Boolean(state.get(task.id));
+    else {
+      const done = task.children.filter(child => state.get(child.id)).length;
+      input.checked = done === task.children.length;
+      input.indeterminate = done > 0 && !input.checked;
     }
+  }
+  for (const task of schedule(viewDate, exceptions).filter(candidate => candidate.children)) {
     const done = task.children.filter(child => state.get(child.id)).length;
-    input.checked = done === task.children.length;
-    input.indeterminate = done > 0 && !input.checked;
     byId('group-' + task.id).querySelector('summary').textContent =
       'Delpunkter · ' + done + ' av ' + task.children.length + ' klara';
   }
-  byId('events').replaceChildren(...events.slice().reverse().map(event => {
+  byId('events').replaceChildren(...shown.slice().reverse().map(event => {
     const row = document.createElement('li');
     const kind = event.kind === 'bulk' ? 'Samlad' : 'Individuell';
     row.textContent = timeLabel.format(new Date(event.at)) + ' · ' + kind +
       ' · ' + (event.checked ? 'Avbockad' : 'Ångrad') + ' · ' + event.title;
     return row;
   }));
-  if (!events.length) {
+  if (!shown.length) {
     const row = document.createElement('li');
-    row.textContent = 'Inga ändringar idag.';
+    row.textContent = 'Inga ändringar för datumet.';
     byId('events').append(row);
   }
   updateClock();
 }
 
-let events = [];
 async function refresh() {
-  day = stockholm();
-  if (store) events = await store.list(day.date);
-  render(events);
+  const sequence = ++request;
+  const now = stockholm();
+  const selected = viewDate === day.date ? now.date : viewDate;
+  const from = selected < start ? selected : start;
+  const records = store ? await store.since(from) : [];
+  if (sequence !== request) return;
+  day = now;
+  viewDate = selected;
+  events = records;
+  alerts = activeWarnings(start, day, events, exceptions);
+  render();
 }
+
 function fail() {
   status.textContent = 'Lokal lagring kunde inte läsas eller uppdateras.';
 }
+
 async function save(task, checked) {
   if (!store || pending) return;
-  const input = controls.get(task.id).input;
+  const date = viewDate;
   pending = true;
-  render(events);
+  ++request;
+  render();
   try {
     const now = new Date();
-    if (stockholm(now).date === day.date) {
-      await store.append(checkEvent(day.date, task, checked, now));
+    if (date === day.date && stockholm(now).date !== date) {
+      status.textContent = 'En ny dag har börjat. Kontrollera dagens lista.';
+    } else {
+      await store.append(checkEvent(date, task, checked, now));
       channel?.postMessage('changed');
       status.textContent = '';
-    } else {
-      status.textContent = 'En ny dag har börjat. Kontrollera dagens lista.';
     }
     await refresh();
   } catch {
     fail();
   } finally {
     pending = false;
-    render(events);
-    input.focus({ preventScroll: true });
+    render();
+    controls.get(task.id)?.input.focus({ preventScroll: true });
   }
 }
 
-byId('current').onclick = () => jump(currentBlock(day.minute).id, true);
-warning.onclick = () => {
-  const target = demoWarning(state);
-  if (!target) return;
-  byId('group-' + target.group).open = true;
-  jump(target.target, true);
+async function showDate(date) {
+  if (!date || pending) return;
+  viewDate = date;
+  await refresh();
+}
+
+datePicker.onchange = () => showDate(datePicker.value).catch(fail);
+override.onchange = async () => {
+  try {
+    const updated = { ...exceptions };
+    if (override.value) updated[viewDate] = override.value === 'work';
+    else delete updated[viewDate];
+    localStorage.setItem('cbm-rules-exceptions', JSON.stringify(updated));
+    exceptions = updated;
+    renderedDate = undefined;
+    await refresh();
+  } catch {
+    fail();
+  }
 };
+byId('current').onclick = async () => {
+  try {
+    await showDate(stockholm().date);
+    jump(currentBlock(day.minute).id, true);
+  } catch {
+    fail();
+  }
+};
+warning.onclick = async () => {
+  const target = alerts[0];
+  if (!target || pending) return;
+  try {
+    await showDate(target.date);
+    if (target.task.children) {
+      byId('group-' + target.task.id).open = true;
+      jump('item-' + target.task.id, true);
+    } else jump(target.task.id, true);
+  } catch {
+    fail();
+  }
+};
+
 function refreshWhenIdle() {
   if (!pending) refresh().catch(fail);
 }
+
+render();
 requestAnimationFrame(() => jump(currentBlock(day.minute).id));
 try {
+  start = localStorage.getItem('cbm-rules-start') ?? day.date;
+  localStorage.setItem('cbm-rules-start', start);
+  exceptions = JSON.parse(localStorage.getItem('cbm-rules-exceptions') ?? '{}');
+  renderedDate = undefined;
   store = await openStore();
   await refresh();
   if ('BroadcastChannel' in window) {
@@ -158,7 +246,7 @@ try {
   }
 } catch {
   store = undefined;
-  render(events);
+  render();
   fail();
 }
 setInterval(refreshWhenIdle, 10000);

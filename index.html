@@ -11,12 +11,24 @@
 <script type="module" src="./app.mjs"></script>
 </head>
 <body>
-<header><div class="bar"><div><h1>CBM Check</h1><p>Prototyp v0.1 · Fiktiva uppgifter</p></div><button id="warning" hidden></button></div></header>
+<header><div class="bar"><div><h1>CBM Check</h1><p>Prototyp v0.2 · Fiktivt schema</p></div><button id="warning" hidden></button></div></header>
 <main>
 <div class="day"><strong id="date"></strong><button id="current">Till aktuellt block</button></div>
+<label class="date-picker">Visa datum <input id="view-date" type="date"></label>
+<p id="profile"></p>
 <p id="status" role="status"></p>
 <div id="blocks"></div>
 <details id="history"><summary>Historik för dagen</summary><ol id="events"></ol></details>
+<details id="calendar-settings">
+<summary>Testkalender</summary>
+<label>Undantag för visat datum
+<select id="day-override">
+<option value="">Standard</option>
+<option value="work">Arbetsdag</option>
+<option value="off">Arbetsfri dag</option>
+</select>
+</label>
+</details>
 </main>
 </body>
 </html>

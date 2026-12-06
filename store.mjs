@@ -15,6 +15,14 @@ export function openStore() {
             query.onerror = () => fail(query.error);
           });
         },
+        since(date) {
+          return new Promise((done, fail) => {
+            const query = db.transaction('checks').objectStore('checks')
+              .index('date').getAll(IDBKeyRange.lowerBound(date));
+            query.onsuccess = () => done(query.result);
+            query.onerror = () => fail(query.error);
+          });
+        },
         append(event) {
           return new Promise((done, fail) => {
             const transaction = db.transaction('checks', 'readwrite');
