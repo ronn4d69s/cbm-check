@@ -1,8 +1,10 @@
-# CBM Check v0.3
+# CBM Check v0.4
 
 En svensk mobilprototyp med fiktivt schema. Testa individuella kryss, samlad rondering och veckokontrollen med två oberoende delpunkter. Varningsknappen går till den prioriterade punkten och kan öppna ett tidigare datum. Första besöket förbereder offline-start. Historiken sparas i IndexedDB i samma webbläsare.
 
 ## Utveckling och publicering
+
+Fylla i CBM har fyra separata pass per arbetsdag. Ett senare kryss i serien stänger tidigare gula varningar och lämnar tidigare kontrollstatus orörd. Varningarna för serien börjar tidigast vid införandet den 6 december 2026. Äldre kryss finns kvar i historiken.
 
 Tidsblock för ordinarie dag och fredagsprofil finns i time-blocks.mjs. Under raster leder startpositionen till nästa block. Kvällsblocket har ingen fast sluttid. Uppgifternas placering är preliminär och bygger på fiktiva uppgifts- eller varningstider. UFO Släp och Olja i oljekopparna ligger i block 4 och UFO Plan 1 & 2 i block 6. Placeringen styr inte varningsreglerna.
 

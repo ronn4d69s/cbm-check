@@ -78,3 +78,39 @@ test('Swedish holidays, dates before holidays and manual exceptions', () => {
   assert.equal(adjacentWorkday('2026-04-02', 1), '2026-04-07');
   assert.equal(adjacentWorkday('2026-04-02', 1, { '2026-04-03': true }), '2026-04-03');
 });
+
+test('four CBM occurrences warn at their own minute and only in yellow on both profiles', () => {
+  for (const date of [mon, '2026-12-11']) {
+    const tasks = schedule(date).filter(task => task.series === 'cbm-fill');
+    assert.deepEqual(tasks.map(task => task.warning.yellow), [440, 620, 780, 860]);
+    assert.deepEqual(tasks.map(task => task.displayBlock), ['block-1', 'block-2', 'block-3', 'block-4']);
+    for (const { id, warning } of tasks) {
+      const at = minute => forTask(alerts(date, minute).filter(item => item.date === date), id);
+      assert.equal(at(warning.yellow - 1), undefined);
+      assert.equal(at(warning.yellow).red, false);
+      assert.equal(at(1439).red, false);
+    }
+  }
+});
+
+test('a later CBM check clears skipped slots and leaves earlier check history untouched', () => {
+  const tasks = schedule(mon).filter(task => task.series === 'cbm-fill');
+  const legacy = { id: 'cbm-sheet', title: 'Fylla i CBM arket (CBM1)' };
+  const events = [checked(mon, legacy), checked(mon, tasks[2])];
+  const original = structuredClone(events);
+  const remaining = alerts(mon, 900, events).filter(item => item.task.series === 'cbm-fill');
+  assert.deepEqual(remaining.map(item => item.task.id), ['cbm-fill-4']);
+  assert.deepEqual(events, original);
+  assert.deepEqual([...checkState(events)], [['cbm-sheet', true], ['cbm-fill-3', true]]);
+});
+
+test('the fourth CBM warning carries across a weekend and clears on the next working day', () => {
+  const fri = '2026-12-11';
+  const nextMon = '2026-12-14';
+  const cbm4 = find(fri, 'cbm-fill-4');
+  assert.equal(alerts('2026-12-13', 900).find(item => item.date === fri && item.task.id === cbm4.id).red, false);
+  const events = [checked(nextMon, find(nextMon, 'cbm-fill-1'))];
+  assert.equal(alerts(nextMon, 500, events).some(item => item.date === fri && item.task.id === cbm4.id), false);
+  assert.equal(checkState(events.filter(event => event.date === fri)).has(cbm4.id), false);
+  assert.equal(find('2026-12-04', 'cbm-fill'), undefined);
+});

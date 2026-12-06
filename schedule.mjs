@@ -1,13 +1,28 @@
 import { addDays, adjacentWorkday, isWorkday, profile, weekday } from './workdays.mjs';
 
-// All timetable values are invented to exercise the rules in the public demo.
+// Other task timetable values remain fictional in the public prototype.
 const rule = (yellow, options = {}) => ({ yellow, ...options });
+const cbmStart = '2026-12-06';
+const cbm = [
+  ['06:30', '07:20', 'block-1'],
+  ['07:20', '10:20', 'block-2'],
+  ['10:20', '13:00', 'block-3'],
+  ['13:00', '14:20', 'block-4'],
+].map(([start, end, displayBlock], index) => {
+  const [hour, minute] = end.split(':').map(Number);
+  return {
+    id: 'cbm-fill-' + (index + 1),
+    title: 'Fylla i CBM (' + start + '-' + end + ')',
+    displayBlock,
+    series: 'cbm-fill',
+    warning: rule(hour * 60 + minute, { clearLater: true }),
+  };
+});
 const daily = [
   { id: 'mona', title: 'Monaorder', block: 'a', warning: rule(357, { red: 419 }) },
   { id: 'colour-order', title: 'Kundkulörsbeställning', block: 'a', warning: rule(357, { red: 419 }) },
   { id: 'safety-check', title: 'Bekräfta säkerhetskontroll', block: 'b', warning: rule(378, { red: 419 }) },
   { id: 'regulator-1', title: 'Färgregulatorer (CBM1)', block: 'b', warning: rule(378, { red: 419, clearNext: true }) },
-  { id: 'cbm-sheet', title: 'Fylla i CBM arket (CBM1)', block: 'b', warning: rule(391) },
   { id: 'bypass', title: 'Överbryggningar', block: 'b', warning: rule(419) },
   { id: 'break-am', title: 'Förberedelse inför morgonrast', block: 'b', warning: rule(401, { close: 428 }) },
   { id: '5s', title: '5S-kontroll', block: 'b', warning: rule(552) },
@@ -60,5 +75,6 @@ export function schedule(date, exceptions) {
     ...task, id: task.id + '-' + nominal,
     children: task.children?.map(child => ({ ...child, id: child.id + '-' + nominal })),
   })));
-  return [...daily.filter(task => !task.normalOnly || dayProfile === 'normal'), ...cleaning, ...weeklyTasks];
+  return [...daily.filter(task => !task.normalOnly || dayProfile === 'normal'),
+    ...(date >= cbmStart ? cbm : []), ...cleaning, ...weeklyTasks];
 }

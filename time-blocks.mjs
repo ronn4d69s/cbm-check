@@ -41,6 +41,7 @@ const untimedBlocks = {
 };
 
 export function taskBlock(blocks, task) {
+  if (task.displayBlock) return blocks.find(block => block.id === task.displayBlock);
   const minute = task.minute ?? task.warning?.yellow;
   if (minute !== undefined) return displayBlock(blocks, minute);
   return blocks.find(block => block.id === (untimedBlocks[task.id] ?? 'block-4'));

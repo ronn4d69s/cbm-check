@@ -12,6 +12,7 @@ export function activeWarnings(start, now, events, exceptions) {
   }
   const occurrences = [];
   const nextBySeries = new Map();
+  const completedSeries = new Set();
   const current = instant(now.date, now.minute);
   for (let date = now.date; date >= start; date = addDays(date, -1)) {
     const state = checkState(byDate.get(date) ?? []);
@@ -25,9 +26,11 @@ export function activeWarnings(start, now, events, exceptions) {
       const next = nextBySeries.get(series);
       nextBySeries.set(series, { date, complete });
       const rule = task.warning;
+      const laterComplete = completedSeries.has(series);
+      if (complete && rule.clearLater) completedSeries.add(series);
       const nextDay = rule.nextYellow !== undefined || rule.nextRed !== undefined
         ? adjacentWorkday(date, 1, exceptions) : date;
-      if (complete || (rule.clearNext && next?.complete &&
+      if (complete || (rule.clearLater && laterComplete) || (rule.clearNext && next?.complete &&
         (rule.nextRed === undefined || next.date === nextDay))) continue;
       const yellow = rule.nextYellow === undefined
         ? instant(date, rule.yellow) : instant(nextDay, rule.nextYellow);
