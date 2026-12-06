@@ -1,5 +1,6 @@
 import { stockholm, timeLabel } from './calendar.mjs';
-import { blocks, currentBlock, formatMinute, checkEvent, checkState } from './checklist.mjs';
+import { formatMinute, checkEvent, checkState } from './checklist.mjs';
+import { blockProfiles, displayBlock, blockLabel, taskBlock } from './time-blocks.mjs';
 import { activeWarnings } from './rule-engine.mjs';
 import { schedule } from './schedule.mjs';
 import { profile } from './workdays.mjs';
@@ -22,6 +23,7 @@ let pending = false;
 let channel;
 let request = 0;
 let exceptions = {};
+let blocks = [];
 
 function jump(id, focus = false) {
   const element = byId(id);
@@ -45,15 +47,16 @@ function renderTask(task, container) {
 function renderSections() {
   controls.clear();
   renderedDate = viewDate;
+  blocks = blockProfiles[profile(viewDate, exceptions)];
   const tasks = schedule(viewDate, exceptions);
   byId('blocks').replaceChildren(...blocks.map(block => {
     const section = document.createElement('section');
     section.id = block.id;
     section.tabIndex = -1;
     const heading = document.createElement('h2');
-    heading.textContent = formatMinute(block.start) + '–' + formatMinute(block.end);
+    heading.textContent = blockLabel(block);
     section.append(heading);
-    for (const task of tasks.filter(candidate => candidate.block === block.id)) {
+    for (const task of tasks.filter(candidate => taskBlock(blocks, candidate) === block)) {
       if (!task.children) {
         renderTask(task, section);
         continue;
@@ -76,13 +79,12 @@ function renderSections() {
       group.append(details);
       section.append(group);
     }
-    section.hidden = tasks.length === 0;
     return section;
   }));
 }
 
 function updateClock() {
-  const active = currentBlock(day.minute);
+  const active = displayBlock(blocks, day.minute);
   const profiles = { off: 'Arbetsfri dag i testkalendern', normal: 'Ordinarie testdag', short: 'Fredagsprofil i testkalendern' };
   byId('date').textContent = viewDate === day.date ? day.label : viewDate;
   byId('profile').textContent = profiles[profile(viewDate, exceptions)];
@@ -99,9 +101,11 @@ function updateClock() {
   const target = alerts[0];
   warning.hidden = !target || !store;
   if (target) {
-    const destination = blocks.find(block => block.id === target.task.block);
-    const above = target.date < viewDate || (target.date === viewDate && destination.start < active.start);
-    const below = target.date > viewDate || (target.date === viewDate && destination.start > active.start);
+    const destination = taskBlock(blockProfiles[profile(target.date, exceptions)], target.task);
+    const above = target.date < viewDate ||
+      (target.date === viewDate && destination?.start < active?.start);
+    const below = target.date > viewDate ||
+      (target.date === viewDate && destination?.start > active?.start);
     const arrow = above ? '↑' : below ? '↓' : '→';
     warning.dataset.level = target.red ? 'red' : 'yellow';
     warning.textContent = arrow + ' ' + (target.red ? 'Röd' : 'Gul') + ' testvarning (' + alerts.length + ')';
@@ -206,9 +210,10 @@ override.onchange = async () => {
   }
 };
 byId('current').onclick = async () => {
+  if (pending) return;
   try {
     await showDate(stockholm().date);
-    jump(currentBlock(day.minute).id, true);
+    jump(displayBlock(blocks, day.minute)?.id, true);
   } catch {
     fail();
   }
@@ -231,8 +236,6 @@ function refreshWhenIdle() {
   if (!pending) refresh().catch(fail);
 }
 
-render();
-requestAnimationFrame(() => jump(currentBlock(day.minute).id));
 try {
   start = localStorage.getItem('cbm-rules-start') ?? day.date;
   localStorage.setItem('cbm-rules-start', start);
@@ -249,6 +252,7 @@ try {
   render();
   fail();
 }
+jump(displayBlock(blocks, day.minute)?.id);
 setInterval(refreshWhenIdle, 10000);
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) refreshWhenIdle();

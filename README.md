@@ -1,8 +1,10 @@
-# CBM Check v0.2
+# CBM Check v0.3
 
 En svensk mobilprototyp med fiktivt schema. Testa individuella kryss, samlad rondering och veckokontrollen med två oberoende delpunkter. Varningsknappen går till den prioriterade punkten och kan öppna ett tidigare datum. Första besöket förbereder offline-start. Historiken sparas i IndexedDB i samma webbläsare.
 
 ## Utveckling och publicering
+
+Tidsblock för ordinarie dag och fredagsprofil finns i time-blocks.mjs. Under raster leder startpositionen till nästa block. Kvällsblocket har ingen fast sluttid. Uppgifternas placering är preliminär och bygger på fiktiva uppgifts- eller varningstider. UFO Släp och Olja i oljekopparna ligger i block 4 och UFO Plan 1 & 2 i block 6. Placeringen styr inte varningsreglerna.
 
 Statiska HTML-, CSS- och JavaScript-filer. Inga paket eller byggsteg. Publicera rotkatalogen på GitHub Pages. Service Worker kräver HTTPS eller localhost. Höj cacheversionen när appfilerna ändras. Testa logiken med `node --test`.
 
