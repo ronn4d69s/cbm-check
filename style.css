@@ -1,0 +1,27 @@
+* { box-sizing: border-box; }
+:root { font: 16px system-ui, sans-serif; color: #182e28; background: #edf2ee; }
+body { margin: 0; min-height: 100dvh; }
+header { position: sticky; top: 0; z-index: 1; background: #153c34; color: white; }
+.bar, main { width: min(100%, 35rem); margin: auto; padding: 1rem; }
+.bar, .day { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+h1 { margin: 0; font-size: 1.35rem; }
+header p { margin: .2rem 0 0; color: #c1dcd1; font-size: .8rem; }
+button { font: inherit; font-weight: 650; min-height: 44px; padding: .4rem .65rem; border-radius: .55rem; border: 1px solid #a4bcb0; color: #153c34; background: #f8fcfa; cursor: pointer; }
+#warning { background: #ffe19a; border-color: #ffe19a; font-size: .85rem; }
+#date { text-transform: capitalize; }
+#status:empty { display: none; }
+#status { color: #7d2c17; }
+section { background: white; border: 2px solid transparent; border-radius: .8rem; padding: .75rem 1rem; margin-top: .85rem; scroll-margin-top: 6rem; }
+section.active { border-color: #3f836b; }
+h2 { margin: .15rem 0 .4rem; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.active h2::after { content: 'Aktuellt'; margin-left: .65rem; font-weight: 650; font-size: .75rem; color: #24604a; }
+.check { display: flex; align-items: center; gap: .7rem; min-height: 48px; border-top: 1px solid #e4ece6; cursor: pointer; }
+input { width: 1.35rem; height: 1.35rem; margin: 0; accent-color: #24604a; flex: none; scroll-margin-top: 7rem; }
+.group details { margin-left: 2rem; }
+summary { padding-block: .8rem; cursor: pointer; }
+#history { margin-top: 1rem; padding: .1rem 1rem; border: 1px solid #a4bcb0; border-radius: .65rem; }
+#events { padding-left: 1.5rem; }
+#events li { margin-bottom: .45rem; }
+:focus-visible { outline: 3px solid #b45309; outline-offset: 3px; }
+main { padding-bottom: max(3rem, env(safe-area-inset-bottom)); }
+section:last-child { min-height: 10rem; }

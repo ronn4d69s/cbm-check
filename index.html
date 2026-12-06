@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#153c34">
+<title>CBM Check</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./app.mjs"></script>
+</head>
+<body>
+<header><div class="bar"><div><h1>CBM Check</h1><p>Prototyp v0.1 · Fiktiva uppgifter</p></div><button id="warning" hidden></button></div></header>
+<main>
+<div class="day"><strong id="date"></strong><button id="current">Till aktuellt block</button></div>
+<p id="status" role="status"></p>
+<div id="blocks"></div>
+<details id="history"><summary>Historik för dagen</summary><ol id="events"></ol></details>
+</main>
+</body>
+</html>
