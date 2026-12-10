@@ -46,7 +46,13 @@ export const configuration = {
   ],
   cleaning: {
     id: 'nozzle', title: 'Munstycksrengöring', displayBlock: 'block-2',
-    minutes: { normal: [], short: [] },
+    // Approved prospective cleaning date (Europe/Stockholm).
+    effectiveDate: '2026-12-10',
+    occurrenceVersion: 'v1',
+    minutes: {
+      normal: [450, 540, 600, 660, 720, 810, 870, 930, 990, 1050, 1110, 1170, 1230, 1290, 1350, 1380],
+      short: [450, 540, 600, 660, 720, 780, 840, 900, 960, 1020, 1080],
+    },
     delay: 10, clearNext: true,
   },
 };

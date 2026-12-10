@@ -11,12 +11,14 @@
 <script type="module" src="./app.mjs"></script>
 </head>
 <body>
-<header><div class="bar"><div><h1>CBM Check</h1><p>Prototyp v0.5</p></div><button id="warning" hidden></button></div></header>
+<header><div class="bar"><div><h1>CBM Check</h1><p>Prototyp v0.6.4</p></div><button id="warning" hidden></button></div></header>
 <main>
 <div class="day"><strong id="date"></strong><button id="current">Till aktuellt block</button></div>
 <label class="date-picker">Visa datum <input id="view-date" type="date"></label>
 <p id="profile"></p>
 <p id="status" role="status"></p>
+<p id="cleaning-status" role="status"></p>
+<button id="recover-cleaning" type="button" hidden>Aktivera rengöring</button>
 <div id="blocks"></div>
 <details id="history"><summary>Historik för dagen</summary><ol id="events"></ol></details>
 <details id="calendar-settings">

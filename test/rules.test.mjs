@@ -26,7 +26,7 @@ test('fixed warning thresholds, independent checks and carry across dates', () =
 
 test('completion of the next cleaning closes the preceding warning without checking it', () => {
   const fixture = { ...configuration, cleaning: {
-    ...configuration.cleaning, minutes: { normal: [452, 530], short: [455, 532] },
+    ...configuration.cleaning, effectiveDate: mon, minutes: { normal: [452, 530], short: [455, 532] },
   } };
   const [first, second] = schedule(mon, undefined, fixture).filter(task => task.series === 'nozzle');
   const at = (minute, events = []) => activeWarnings(mon, { date: mon, minute }, events, undefined, fixture);
@@ -121,12 +121,15 @@ test('the fourth CBM warning carries across a weekend and clears on the next wor
 });
 
 test('unconfirmed cleaning schedules are visible without generating demo times or warnings', () => {
+  const fixture = { ...configuration, cleaning: {
+    ...configuration.cleaning, effectiveDate: mon, minutes: { normal: [], short: [] },
+  } };
   for (const date of [mon, '2026-12-11']) {
-    const cleaning = schedule(date).filter(task => task.id.startsWith('nozzle'));
+    const cleaning = schedule(date, undefined, fixture).filter(task => task.id.startsWith('nozzle'));
     assert.deepEqual(cleaning.map(task => task.id), ['nozzle']);
     assert.equal(cleaning[0].unconfigured, true);
     assert.equal(cleaning[0].minute, undefined);
-    assert.equal(alerts(date, 1439).some(item => item.task.id.startsWith('nozzle')), false);
+    assert.equal(activeWarnings(mon, { date, minute: 1439 }, [], undefined, fixture).some(item => item.task.id.startsWith('nozzle')), false);
     assert.equal(schedule(date).some(task => task.children?.some(child => child.id.startsWith('round-demo'))), false);
   }
 });

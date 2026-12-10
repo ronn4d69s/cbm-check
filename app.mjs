@@ -1,3 +1,4 @@
+import { beforeCleaningActivation } from './activation.mjs';
 import { stockholm, timeLabel } from './calendar.mjs';
 import { formatMinute, checkEvent, checkState } from './checklist.mjs';
 import { blockProfiles, displayBlock, blockLabel, taskBlock } from './time-blocks.mjs';
@@ -19,6 +20,11 @@ let events = [];
 let alerts = [];
 let start = day.date;
 let store;
+let cleaningActivation;
+let activationProblem = 'Aktiveringen kontrolleras.';
+let recovery;
+let cleaningBlocked = true;
+const blockedTask = task => cleaningBlocked && task.series === 'nozzle';
 let pending = false;
 let channel;
 let request = 0;
@@ -40,6 +46,11 @@ function renderTask(task, container) {
   input.disabled = true;
   input.addEventListener('change', () => save(task, input.checked));
   row.append(input, task.title + (task.minute === undefined ? '' : ' · ' + formatMinute(task.minute)));
+  if (beforeCleaningActivation(viewDate, task, cleaningActivation)) {
+    const note = document.createElement('small');
+    note.textContent = 'Före aktivering – ingen varning';
+    row.append(note);
+  }
   if (task.note) {
     const note = document.createElement('small');
     note.textContent = task.note;
@@ -130,7 +141,7 @@ function render() {
   const shown = events.filter(event => event.date === viewDate);
   const state = checkState(shown);
   for (const { input, task } of controls.values()) {
-    input.disabled = pending || !store;
+    input.disabled = pending || !store || blockedTask(task);
     if (!task.children) input.checked = Boolean(state.get(task.id));
     else {
       const done = task.children.filter(child => state.get(child.id)).length;
@@ -162,13 +173,22 @@ async function refresh() {
   const sequence = ++request;
   const now = stockholm();
   const selected = viewDate === day.date ? now.date : viewDate;
-  const from = selected < start ? selected : start;
+  const historyStart = cleaningActivation && cleaningActivation.date < start ? cleaningActivation.date : start;
+  const from = selected < historyStart ? selected : historyStart;
   const records = store ? await store.since(from) : [];
   if (sequence !== request) return;
   day = now;
   viewDate = selected;
   events = records;
-  alerts = activeWarnings(start, day, events, exceptions);
+  const beforeMarker = cleaningActivation && (now.date < cleaningActivation.date ||
+    (now.date === cleaningActivation.date && now.minute < cleaningActivation.minute));
+  cleaningBlocked = Boolean(activationProblem || beforeMarker);
+  byId('recover-cleaning').hidden = !store || !recovery;
+  byId('recover-cleaning').textContent = recovery?.kind === 'restore' ? 'Återställ starttid' : 'Aktivera rengöring';
+  byId('cleaning-status').textContent = cleaningBlocked
+    ? 'Munstycksrengöring: inmatning och varningar pausade. ' +
+      (activationProblem || 'Kontrollera enhetens datum och tid.') : '';
+  alerts = activeWarnings(start, day, events, exceptions, undefined, cleaningActivation, cleaningBlocked);
   render();
 }
 
@@ -177,7 +197,7 @@ function fail() {
 }
 
 async function save(task, checked) {
-  if (!store || pending) return;
+  if (!store || pending || blockedTask(task)) return;
   const date = viewDate;
   pending = true;
   ++request;
@@ -244,6 +264,43 @@ warning.onclick = async () => {
   }
 };
 
+async function readActivation(confirmation) {
+  try {
+    cleaningActivation = await store.cleaningActivation(stockholm(), confirmation);
+    activationProblem = '';
+    recovery = null;
+  } catch (error) {
+    cleaningActivation = undefined;
+    recovery = error.plan ?? null;
+    activationProblem = recovery?.kind === 'activate'
+      ? (recovery.conflict ? 'Startuppgifterna motsäger varandra. ' : '') +
+        'Den ursprungliga starttiden kan inte fastställas.'
+      : 'Aktiveringsuppgifterna kunde inte verifieras.';
+  }
+  renderedDate = undefined;
+  await refresh();
+}
+
+const recoveryButton = byId('recover-cleaning');
+recoveryButton.onclick = async () => {
+  if (pending || !store || !recovery) return;
+  const now = stockholm();
+  const restore = recovery.kind === 'restore';
+  const point = restore ? recovery.point : { date: now.date, minute: now.minute };
+  const display = value => value.date + ' ' + formatMinute(value.minute);
+  const message = (restore ? '' : activationProblem + '\n') + 'Enhetens tid (Stockholm): ' + display(now) + '.\n' +
+    (restore ? 'Återställ den sparade starttiden ' : 'Aktivera rengöringen från ') + display(point) +
+    '? Rengöringstider före denna tid ger ingen varning. Åtgärden sparas i återställningshistoriken.';
+  if (!window.confirm(message)) return;
+  pending = true;
+  recoveryButton.disabled = true;
+  try {
+    await readActivation({ kind: restore ? 'restore' : 'activate', point });
+    if (!activationProblem) channel?.postMessage('activation');
+  } catch { fail(); }
+  finally { pending = false; recoveryButton.disabled = false; render(); }
+};
+
 function refreshWhenIdle() {
   if (!pending) refresh().catch(fail);
 }
@@ -254,15 +311,21 @@ try {
   exceptions = JSON.parse(localStorage.getItem('cbm-rules-exceptions') ?? '{}');
   renderedDate = undefined;
   store = await openStore();
+  // Render the other series before committing a first activation.
   await refresh();
+  await readActivation();
   if ('BroadcastChannel' in window) {
     channel = new BroadcastChannel('cbm-check-demo');
-    channel.onmessage = refreshWhenIdle;
+    channel.onmessage = event => {
+      if (event.data === 'activation') readActivation().catch(fail);
+      else refreshWhenIdle();
+    };
   }
 } catch {
   store = undefined;
-  render();
+  renderedDate = undefined;
   fail();
+  render();
 }
 jump(displayBlock(blocks, day.minute)?.id);
 setInterval(refreshWhenIdle, 10000);

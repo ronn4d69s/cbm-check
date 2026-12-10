@@ -1,3 +1,4 @@
+import { beforeCleaningActivation } from './activation.mjs';
 import { checkState } from './checklist.mjs';
 import { schedule } from './schedule.mjs';
 import { addDays, adjacentWorkday } from './workdays.mjs';
@@ -5,7 +6,7 @@ import { configuration } from './configuration.mjs';
 
 const instant = (date, minute) => date + 'T' + String(minute).padStart(4, '0');
 
-export function activeWarnings(start, now, events, exceptions, settings = configuration) {
+export function activeWarnings(start, now, events, exceptions, settings = configuration, cleaningActivation = null, cleaningBlocked = false) {
   const byDate = new Map();
   for (const event of events) {
     if (!byDate.has(event.date)) byDate.set(event.date, []);
@@ -16,11 +17,17 @@ export function activeWarnings(start, now, events, exceptions, settings = config
   const completedSeries = new Set();
   const current = instant(now.date, now.minute);
   const firstDate = start > settings.effectiveDate ? start : settings.effectiveDate;
-  for (let date = now.date; date >= firstDate; date = addDays(date, -1)) {
+  // If only the legacy localStorage start was lost, retain cleaning history
+  // from its durable activation without expanding any other warning series.
+  const cleaningFirst = cleaningActivation && cleaningActivation.date > settings.effectiveDate
+    ? cleaningActivation.date : settings.effectiveDate;
+  const scanStart = cleaningActivation && cleaningFirst < firstDate ? cleaningFirst : firstDate;
+  for (let date = now.date; date >= scanStart; date = addDays(date, -1)) {
     const state = checkState(byDate.get(date) ?? []);
     const tasks = schedule(date, exceptions, settings);
     for (const task of tasks.reverse()) {
-      if (!task.warning) continue;
+      if (!task.warning || (cleaningBlocked && task.series === 'nozzle') || (date < firstDate && task.series !== 'nozzle') ||
+        beforeCleaningActivation(date, task, cleaningActivation)) continue;
       const complete = task.children
         ? task.children.every(child => state.get(child.id))
         : state.get(task.id);

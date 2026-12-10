@@ -17,9 +17,13 @@ export function schedule(date, exceptions, settings = configuration) {
   const dayProfile = profile(date, exceptions);
   if (dayProfile === 'off') return [];
   const { daily, weekly, cleaning, effectiveDate } = settings;
-  const minutes = cleaning.minutes[dayProfile];
+  const cleaningActive = !cleaning.effectiveDate || date >= cleaning.effectiveDate;
+  const minutes = cleaningActive ? cleaning.minutes[dayProfile] : [];
   const cleaningTasks = minutes.length ? minutes.map((minute, index) => ({
-    id: cleaning.id + '-' + (index + 1),
+    // Do not reuse the earlier prototype's index-based IDs for confirmed times.
+    id: cleaning.occurrenceVersion
+      ? cleaning.id + '-' + cleaning.occurrenceVersion + '-' + minute
+      : cleaning.id + '-' + (index + 1),
     title: cleaning.title,
     minute,
     series: cleaning.id,
@@ -28,7 +32,7 @@ export function schedule(date, exceptions, settings = configuration) {
     id: cleaning.id,
     title: cleaning.title,
     displayBlock: cleaning.displayBlock,
-    note: 'Tider ej inställda',
+    note: cleaningActive ? 'Tider ej inställda' : 'Schemat gäller från ' + cleaning.effectiveDate,
     unconfigured: true,
   }];
   const weeklyTasks = weekly.flatMap(task => weeklyDates(task, date, exceptions).map(nominal => ({
